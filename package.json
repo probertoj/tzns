@@ -1,0 +1,9 @@
+{
+  "name": "cis-tezanos",
+  "private": true,
+  "description": "Bot de Discord que avisa de los cambios en el ranking de discos de Hipersónica",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

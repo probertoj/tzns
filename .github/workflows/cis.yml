@@ -1,0 +1,55 @@
+name: El CIS de Tezanos
+
+on:
+  schedule:
+    - cron: '*/5 * * * *' # GitHub puede retrasarlo unos minutos
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Qué hacer'
+        type: choice
+        default: comprobar
+        options: [comprobar, prueba, referencia, completo]
+
+# Nunca dos ejecuciones a la vez (comparten el estado).
+concurrency:
+  group: cis-tezanos
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ranking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # El estado (último ranking publicado) se guarda en la caché de Actions,
+      # no en el repositorio, para que no sea visible si el repo es público.
+      - name: Recuperar estado
+        uses: actions/cache/restore@v4
+        with:
+          path: estado
+          key: estado-${{ github.run_id }}
+          restore-keys: estado-
+
+      - name: Ejecutar bot
+        run: node bot.js "$MODO"
+        env:
+          MODO: ${{ inputs.modo || 'comprobar' }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          CSV_INTERNACIONALES: ${{ secrets.CSV_INTERNACIONALES }}
+          CSV_ESTATALES: ${{ secrets.CSV_ESTATALES }}
+
+      - name: Guardar estado
+        if: success() && hashFiles('estado/estado.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: estado
+          key: estado-${{ github.run_id }}
