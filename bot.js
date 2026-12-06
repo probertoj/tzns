@@ -51,7 +51,7 @@ async function ejecutar({ modo, leerRankings, enviar, estado, fecha, log = () =>
     const embeds = C.SECCIONES.map((s) => ({
       title: s.titulo,
       color: s.color,
-      description: L.bloqueCodigo_((ahora[s.clave] || []).map((n, i) => (i + 1) + '. ' + L.formatearNombre(n))),
+      description: L.descripcion_((ahora[s.clave] || []).map((n, i) => (i + 1) + '. ' + L.formatearNombre(n)), ahora[s.clave], s.top),
     }));
     await enviar(conAvatar({ username: C.NOMBRE_BOT, content: '📊 Ranking a ' + fecha, embeds }));
     log('Ranking completo publicado.');
@@ -67,6 +67,8 @@ async function ejecutar({ modo, leerRankings, enviar, estado, fecha, log = () =>
     titulo: s.titulo,
     color: s.color,
     cambios: L.compararRankings(estado[s.clave] || [], ahora[s.clave] || []),
+    ranking: ahora[s.clave] || [],
+    top: s.top,
   }));
   const payload = L.construirPayload(secciones, fecha);
   if (!payload) {
@@ -102,7 +104,7 @@ async function leerRankingsReales() {
   const out = {};
   for (const s of C.SECCIONES) {
     const values = await leerCsv(process.env[s.csv], s.csv);
-    out[s.clave] = L.calcularRanking(values, s.top, C.MIN_VOTOS);
+    out[s.clave] = L.calcularRanking(values, s.top, s.minVotos);
   }
   return out;
 }

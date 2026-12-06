@@ -91,3 +91,26 @@ test('referencia: guarda sin publicar', async () => {
   assert.deepEqual(await ejecutar({ modo: 'referencia', estado: null, fecha: 'f', ...s }), { est: ['X'], int: ['A'] });
   assert.equal(s.enviados.length, 0);
 });
+
+test('comprobar y completo incluyen la línea del escaño con el top lleno', async () => {
+  const L2 = require('../logica');
+  const int = Array.from({ length: 50 }, (_, i) => 'Disco ' + (i + 1) + ' - d');
+  const antes = int.slice(); [antes[0], antes[1]] = [antes[1], antes[0]];
+  const s = simulador({ est: ['X'], int });
+  await ejecutar({ modo: 'comprobar', estado: { est: ['X'], int: antes }, fecha: 'f', ...s });
+  await ejecutar({ modo: 'completo', estado: null, fecha: 'f', ...s });
+  for (const p of s.enviados) {
+    const e = p.embeds.find((x) => x.title === 'Internacionales');
+    assert.ok(e.description.endsWith('\n⚠️ **A punto de perder su escaño:** 49. Disco 49 — d · 50. Disco 50 — d'), e.description);
+  }
+  assert.equal(L2.CONFIG.SECCIONES.find((x) => x.clave === 'int').top, 50);
+});
+
+test('Estatales cuenta los 20 con mejor media sin mínimo de votos; Internacionales exige 3', () => {
+  const L3 = require('../logica');
+  const est = L3.CONFIG.SECCIONES.find((x) => x.clave === 'est');
+  const int = L3.CONFIG.SECCIONES.find((x) => x.clave === 'int');
+  assert.equal(int.minVotos, 3);
+  const hoja = [['Disco', 'Votos recibidos', 'Media'], ['Uno - u', '1', '9,00'], ['Div - d', '0', '#DIV/0!'], ['Tres - t', '3', '8,00']];
+  assert.deepEqual(L3.calcularRanking(hoja, est.top, est.minVotos), ['Uno - u', 'Tres - t']);
+});

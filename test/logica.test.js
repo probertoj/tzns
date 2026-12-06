@@ -91,15 +91,34 @@ test('construirPayload respeta los límites de Discord con muchos cambios', () =
   const muchos = (n) => Array.from({ length: n }, (_, i) => ({
     tipo: 'baja', nombre: 'Artista con un nombre bastante largo ' + i + ' - Disco con título también largo', pos: i + 2, antes: i + 1, delta: 1,
   }));
+  const largo = (n) => Array.from({ length: n }, (_, i) => 'Un artista con nombre larguísimo ' + i + ' - Un disco con un título larguísimo también');
   const p = L.construirPayload([
-    { titulo: 'Estatales', color: 1, cambios: muchos(100) },
-    { titulo: 'Internacionales', color: 2, cambios: muchos(100) },
+    { titulo: 'Estatales', color: 1, cambios: muchos(100), ranking: largo(20), top: 20 },
+    { titulo: 'Internacionales', color: 2, cambios: muchos(100), ranking: largo(50), top: 50 },
   ], '06/12/2026');
   const total = p.content.length + p.embeds.reduce((s, e) => s + e.title.length + e.description.length, 0);
   assert.ok(total <= 6000, 'total ' + total);
   for (const e of p.embeds) {
     assert.ok(e.description.length <= 4096);
     assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])/.test(e.description), 'emoji partido');
-    assert.match(e.description, /…y \d+ más\n```$/);
+    assert.match(e.description, /…y \d+ más\n```\n⚠️/);
   }
+});
+
+test('lineaEscano: los dos últimos cuando el top está lleno', () => {
+  assert.equal(L.lineaEscano(['A - a', 'B - b', 'C - c'], 3),
+    '⚠️ **A punto de perder su escaño:** 2. B — b · 3. C — c');
+});
+
+test('lineaEscano: vacía si el top no está lleno o es muy corto', () => {
+  assert.equal(L.lineaEscano(['A - a', 'B - b'], 20), '');
+  assert.equal(L.lineaEscano(['A - a'], 1), '');
+});
+
+test('construirPayload añade la línea del escaño bajo el bloque de cambios', () => {
+  const p = L.construirPayload([
+    { titulo: 'Internacionales', color: 2, cambios: [{ tipo: 'nuevo', nombre: 'X - Y', pos: 1 }], ranking: ['X - Y', 'A - a', 'B - b'], top: 3 },
+  ], '06/12/2026');
+  assert.equal(p.embeds[0].description,
+    '```\n🆕 1. X — Y (nuevo)\n```\n⚠️ **A punto de perder su escaño:** 2. A — a · 3. B — b');
 });

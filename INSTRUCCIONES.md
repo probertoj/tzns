@@ -41,14 +41,15 @@ En la pestaña **Actions** del repositorio → **El CIS de Tezanos** → **Run w
 A partir de ahí se ejecuta solo cada ~5 minutos (modo `comprobar`). Si GitHub ha desactivado las ejecuciones programadas, en la pestaña Actions aparecerá un botón para activarlas.
 
 ## Cómo funciona
-- Ranking: columna **Media** de mayor a menor, solo discos con **3 votos o más**; empate → más votos; si persiste, orden alfabético. Las columnas **Disco**, **Votos…** y **Media** se buscan por su nombre en la fila 1: podéis añadir columnas de votantes sin tocar nada (aseguraos de que las fórmulas de Votos y Media las incluyan).
+- Ranking: columna **Media** de mayor a menor; empate → más votos; si persiste, orden alfabético. **Internacionales** solo cuenta discos con **3 votos o más**; **Estatales** cuenta los 20 con mejor media tengan los votos que tengan (se ignoran los que no tienen media).
+- Debajo de cada bloque sale **⚠️ A punto de perder su escaño** con los dos últimos del top (solo cuando el top está lleno). Las columnas **Disco**, **Votos…** y **Media** se buscan por su nombre en la fila 1: podéis añadir columnas de votantes sin tocar nada (aseguraos de que las fórmulas de Votos y Media las incluyan).
 - Solo publica cuando el ranking difiere de lo último publicado. La primera vez, si no hay referencia, la guarda sin publicar.
 - Si Discord falla de forma temporal, lo reintenta en la siguiente ejecución. Si rechaza el mensaje (error 4xx), lo deja anotado en el registro de Actions y sigue adelante.
 - Si hay muchísimos cambios de golpe, cada bloque se corta con "…y N más".
 
 ## Ajustes
 Todo está en `CONFIG`, al principio de `logica.js` (editable desde la web de GitHub con el lápiz ✏️):
-- `MIN_VOTOS`, `top` de cada sección, colores, `ICONOS`, `AVATAR_URL`.
+- `top` y `minVotos` de cada sección, colores, `ICONOS`, `AVATAR_URL`.
 - La frecuencia está en `.github/workflows/cis.yml` (`cron`).
 
 ## A tener en cuenta

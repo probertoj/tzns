@@ -6,10 +6,9 @@ var CONFIG = {
   // El orden de esta lista es el orden de los bloques en el mensaje.
   // `csv`: nombre de la variable de entorno con la URL del CSV publicado de cada pestaña.
   SECCIONES: [
-    { clave: 'est', csv: 'CSV_ESTATALES', titulo: 'Estatales', top: 20, color: 0xE5484D },
-    { clave: 'int', csv: 'CSV_INTERNACIONALES', titulo: 'Internacionales', top: 50, color: 0x4F7CF7 },
+    { clave: 'est', csv: 'CSV_ESTATALES', titulo: 'Estatales', top: 20, minVotos: 0, color: 0xE5484D },
+    { clave: 'int', csv: 'CSV_INTERNACIONALES', titulo: 'Internacionales', top: 50, minVotos: 3, color: 0x4F7CF7 },
   ],
-  MIN_VOTOS: 3,
   NOMBRE_BOT: 'El CIS de Tezanos',
   AVATAR_URL: '', // opcional: URL de una imagen. Vacío = el avatar configurado en el webhook.
   ZONA: 'Europe/Madrid',
@@ -93,8 +92,21 @@ function formatearLinea(c) {
 }
 
 // Discord: máx. 4096 caracteres por descripción y 6000 en total por mensaje.
-// Cada bloque tiene un presupuesto que garantiza que dos bloques caben en un mensaje.
-var MAX_BLOQUE = 2800;
+// Cada bloque (más su línea de escaño) tiene un presupuesto que garantiza que dos caben en un mensaje.
+var MAX_BLOQUE = 2500;
+
+/** "A punto de perder su escaño": los dos últimos del top, solo si el top está lleno. */
+function lineaEscano(ranking, top) {
+  if (!ranking || top < 2 || ranking.length < top) return '';
+  var ultimos = [top - 1, top].map(function (pos) { return pos + '. ' + formatearNombre(ranking[pos - 1]); });
+  return '⚠️ **A punto de perder su escaño:** ' + ultimos.join(' · ');
+}
+
+/** Bloque de código y, debajo, la línea de escaño si procede. */
+function descripcion_(lineas, ranking, top) {
+  var escano = lineaEscano(ranking, top);
+  return bloqueCodigo_(lineas) + (escano ? '\n' + escano : '');
+}
 
 /** Bloque de código recortado por líneas completas (nunca parte un emoji). */
 function bloqueCodigo_(lineas, max) {
@@ -114,12 +126,12 @@ function bloqueCodigo_(lineas, max) {
   return '```\n' + usadas.join('\n') + '\n```';
 }
 
-/** secciones: [{titulo, color, cambios}] -> payload de webhook, o null si no hay cambios. */
+/** secciones: [{titulo, color, cambios, ranking?, top?}] -> payload de webhook, o null si no hay cambios. */
 function construirPayload(secciones, fecha) {
   var embeds = [];
   secciones.forEach(function (s) {
     if (!s.cambios || !s.cambios.length) return;
-    embeds.push({ title: s.titulo, color: s.color, description: bloqueCodigo_(s.cambios.map(formatearLinea)) });
+    embeds.push({ title: s.titulo, color: s.color, description: descripcion_(s.cambios.map(formatearLinea), s.ranking, s.top) });
   });
   if (!embeds.length) return null;
   var p = { username: CONFIG.NOMBRE_BOT, content: '🔔 Cambios en el ranking – ' + fecha, embeds: embeds };
@@ -135,5 +147,7 @@ module.exports = {
   formatearNombre: formatearNombre,
   formatearLinea: formatearLinea,
   bloqueCodigo_: bloqueCodigo_,
+  lineaEscano: lineaEscano,
+  descripcion_: descripcion_,
   construirPayload: construirPayload,
 };
