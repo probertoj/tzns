@@ -126,14 +126,82 @@ function bloqueCodigo_(lineas, max) {
   return '```\n' + usadas.join('\n') + '\n```';
 }
 
-/** secciones: [{titulo, color, cambios, ranking?, top?}] -> payload de webhook, o null si no hay cambios. */
-function construirPayload(secciones, fecha) {
+// ===================== CULPABLES =====================
+
+/**
+ * Notas de cada votante por disco: {disco: {votante: valor}}.
+ * Votantes = columnas entre "Tier" y "Votos…" (así se detectan columnas nuevas).
+ */
+function leerVotos(values) {
+  var cab = (values[0] || []).map(normalizarCabecera_);
+  var iDisco = cab.indexOf('disco');
+  var iTier = cab.indexOf('tier');
+  var iVotos = -1;
+  for (var i = 0; i < cab.length; i++) if (cab[i].indexOf('votos') === 0) { iVotos = i; break; }
+  if (iDisco < 0 || iTier < 0 || iVotos <= iTier + 1) return {};
+  var votantes = [];
+  for (var c = iTier + 1; c < iVotos; c++) {
+    var nombre = String(values[0][c] == null ? '' : values[0][c]).trim();
+    if (nombre) votantes.push({ col: c, nombre: nombre });
+  }
+  var out = {};
+  for (var r = 1; r < values.length; r++) {
+    var disco = String(values[r][iDisco] == null ? '' : values[r][iDisco]).trim();
+    if (!disco) continue;
+    var notas = {};
+    votantes.forEach(function (v) {
+      var x = values[r][v.col];
+      notas[v.nombre] = String(x == null ? '' : x).trim();
+    });
+    out[disco] = notas;
+  }
+  return out;
+}
+
+/** Votantes con alguna nota distinta entre dos lecturas ({seccion: leerVotos(...)}). Sin datos previos: []. */
+function buscarCulpables(antes, ahora) {
+  if (!antes || !ahora) return [];
+  var vistos = {};
+  var culpables = [];
+  Object.keys(ahora).forEach(function (sec) {
+    var a = antes[sec] || {};
+    var b = ahora[sec] || {};
+    Object.keys(b).forEach(function (disco) {
+      var na = a[disco] || {};
+      var nb = b[disco];
+      var votantes = Object.keys(nb).concat(Object.keys(na));
+      votantes.forEach(function (v) {
+        if ((na[v] || '') === (nb[v] || '')) return;
+        var k = v.toLowerCase();
+        if (vistos[k]) return;
+        vistos[k] = true;
+        culpables.push(v);
+      });
+    });
+  });
+  return culpables;
+}
+
+function lineaCulpa(nombres) {
+  if (!nombres || !nombres.length) return '';
+  var n = nombres.map(function (x) { return '**' + x + '**'; });
+  if (n.length === 1) return '🫵 Por culpa del idiota ' + n[0];
+  return '🫵 Por culpa de los idiotas ' + n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1];
+}
+
+/**
+ * secciones: [{titulo, color, cambios, ranking?, top?}], culpables?: string[]
+ * -> payload de webhook, o null si no hay cambios.
+ */
+function construirPayload(secciones, fecha, culpables) {
   var embeds = [];
   secciones.forEach(function (s) {
     if (!s.cambios || !s.cambios.length) return;
     embeds.push({ title: s.titulo, color: s.color, description: descripcion_(s.cambios.map(formatearLinea), s.ranking, s.top) });
   });
   if (!embeds.length) return null;
+  var culpa = lineaCulpa(culpables);
+  if (culpa) embeds[embeds.length - 1].description += '\n\n' + culpa;
   var p = { username: CONFIG.NOMBRE_BOT, content: '🔔 Cambios en el ranking – ' + fecha, embeds: embeds };
   if (CONFIG.AVATAR_URL) p.avatar_url = CONFIG.AVATAR_URL;
   return p;
@@ -149,5 +217,8 @@ module.exports = {
   bloqueCodigo_: bloqueCodigo_,
   lineaEscano: lineaEscano,
   descripcion_: descripcion_,
+  leerVotos: leerVotos,
+  buscarCulpables: buscarCulpables,
+  lineaCulpa: lineaCulpa,
   construirPayload: construirPayload,
 };

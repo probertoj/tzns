@@ -70,10 +70,13 @@ async function ejecutar({ modo, leerRankings, enviar, estado, fecha, log = () =>
     ranking: ahora[s.clave] || [],
     top: s.top,
   }));
-  const payload = L.construirPayload(secciones, fecha);
+  // Culpables: quien haya cambiado alguna nota desde la revisión anterior.
+  const payload = L.construirPayload(secciones, fecha, L.buscarCulpables(estado.votos, ahora.votos));
   if (!payload) {
     log('Sin cambios.');
-    return estado;
+    // El ranking de referencia sigue siendo el publicado; las notas se actualizan
+    // para que la culpa sea solo de quien toque votos justo antes del próximo cambio.
+    return ahora.votos ? { ...estado, votos: ahora.votos } : estado;
   }
   try {
     await enviar(payload);
@@ -101,10 +104,11 @@ async function leerCsv(url, nombreVar) {
 }
 
 async function leerRankingsReales() {
-  const out = {};
+  const out = { votos: {} };
   for (const s of C.SECCIONES) {
     const values = await leerCsv(process.env[s.csv], s.csv);
     out[s.clave] = L.calcularRanking(values, s.top, s.minVotos);
+    out.votos[s.clave] = L.leerVotos(values);
   }
   return out;
 }
