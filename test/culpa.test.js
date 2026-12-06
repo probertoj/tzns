@@ -83,3 +83,10 @@ test('comprobar con estado antiguo (sin notas): publica sin línea de culpa', as
   await ejecutar({ modo: 'comprobar', estado: { est: [], int: ['A', 'B'] }, fecha: 'f', ...s });
   assert.ok(!s.enviados[0].embeds[0].description.includes('culpa'));
 });
+
+test('columnas de votante con el mismo nombre no se pisan y se culpa con el nombre real', () => {
+  const cab = ['DISCO', 'Tier', 'Mohorte y sus preocupaciones', 'Otro', 'Mohorte y sus preocupaciones', 'Votos ', 'MEDIA'];
+  const antes = { int: L.leerVotos([cab, ['Mandy', 'Excel', '', '', '', '5', '8,72']]) };
+  const ahora = { int: L.leerVotos([cab, ['Mandy', 'Excel', '7,8', '', '', '6', '8,57']]) };
+  assert.deepEqual(L.buscarCulpables(antes, ahora), ['Mohorte y sus preocupaciones']);
+});

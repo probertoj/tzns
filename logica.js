@@ -139,10 +139,14 @@ function leerVotos(values) {
   var iVotos = -1;
   for (var i = 0; i < cab.length; i++) if (cab[i].indexOf('votos') === 0) { iVotos = i; break; }
   if (iDisco < 0 || iTier < 0 || iVotos <= iTier + 1) return {};
+  // Si dos columnas se llaman igual, la segunda se guarda como "Nombre#2" para que no se pisen.
   var votantes = [];
+  var repes = {};
   for (var c = iTier + 1; c < iVotos; c++) {
     var nombre = String(values[0][c] == null ? '' : values[0][c]).trim();
-    if (nombre) votantes.push({ col: c, nombre: nombre });
+    if (!nombre) continue;
+    repes[nombre] = (repes[nombre] || 0) + 1;
+    votantes.push({ col: c, nombre: repes[nombre] > 1 ? nombre + '#' + repes[nombre] : nombre });
   }
   var out = {};
   for (var r = 1; r < values.length; r++) {
@@ -172,10 +176,11 @@ function buscarCulpables(antes, ahora) {
       var votantes = Object.keys(nb).concat(Object.keys(na));
       votantes.forEach(function (v) {
         if ((na[v] || '') === (nb[v] || '')) return;
-        var k = v.toLowerCase();
+        var real = v.replace(/#\d+$/, ''); // "Nombre#2" -> "Nombre"
+        var k = real.toLowerCase();
         if (vistos[k]) return;
         vistos[k] = true;
-        culpables.push(v);
+        culpables.push(real);
       });
     });
   });
